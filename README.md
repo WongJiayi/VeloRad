@@ -18,7 +18,8 @@ report generator (flow-matching backbone + conditioning module) plus the ~0.3B
 [SigVLP](https://arxiv.org/abs/2602.21735) 3D CT vision encoder, which is kept frozen. It consists of:
 
 - **CT vision encoder** (~0.3B, frozen): the [SigVLP](https://arxiv.org/abs/2602.21735) encoder turns the input CT
-  volume into 1024-d patch tokens. For chest X-ray it is swapped for a frozen 2D SigLIP encoder. Its code and weights are released with SigVLP, not in this repository.
+  volume into 1024-d patch tokens; its code and weights are released with SigVLP, not in this
+  repository. For chest X-ray it is swapped for a frozen 2D SigLIP encoder.
 - **Flow-matching backbone** (652M): a 32-layer transformer trained with continuous flow
   matching on text latents, pre-trained on general text and fine-tuned on radiology data.
 - **Imaging conditioning module** (~148M): a Perceiver pooler compresses the patch tokens
