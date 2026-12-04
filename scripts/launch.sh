@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Launcher for the PyTorch ELF port.
+# Launcher for VeloRad training / evaluation.
 #
 # Single GPU / CPU:
-#     bash scripts/launch.sh train  src/configs/training_configs/train_owt_ELF-B.yml
-#     bash scripts/launch.sh eval   src/configs/training_configs/train_owt_ELF-B.yml  embedded-language-flows/ELF-B-owt
+#     bash scripts/launch.sh train  src/configs/training_configs/train_ct2report_v2.yml
+#     bash scripts/launch.sh eval   src/configs/training_configs/train_ct2report_v2.yml  --checkpoint_path /path/to/checkpoint
 #
 # Multi-GPU (single-host):
-#     NGPU=8 bash scripts/launch.sh train src/configs/training_configs/train_owt_ELF-B.yml
+#     NGPU=8 bash scripts/launch.sh train src/configs/training_configs/train_ct2report_v2.yml
 #
 # Multi-host (torchrun rendezvous):
 #     NGPU=8 NNODES=2 NODE_RANK=0 MASTER_ADDR=node-0 MASTER_PORT=29500 \
-#         bash scripts/launch.sh train src/configs/training_configs/train_owt_ELF-B.yml
+#         bash scripts/launch.sh train src/configs/training_configs/train_ct2report_v2.yml
 set -euo pipefail
 
 if [[ $# -lt 2 ]]; then

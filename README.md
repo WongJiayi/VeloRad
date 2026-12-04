@@ -1,15 +1,18 @@
 # VeloRad: Modality-Agnostic Radiology Reports Without Autoregression
 
-Code supplement for the paper.
+Official PyTorch implementation of **VeloRad**, a non-autoregressive radiology report generator
+based on continuous flow matching in a frozen text-encoder latent space (no LLM decoder).
+
+> Pretrained weights will be released separately.
 
 ## Model Overview
 
 VeloRad is a continuous-diffusion model (~1.1B parameters, trained end-to-end) for radiology report generation
 that operates without autoregression and generalizes across imaging modalities. It consists of:
 
-- **Flow-matching backbone** (652M): a 32-layer transformer trained with continuous flow
+- **Flow-matching backbone**: a 32-layer transformer trained with continuous flow
   matching on text latents, pre-trained on general text and fine-tuned on radiology data.
-- **Imaging conditioning module** (~148M): a VQ-VAE encodes the input scan into patch tokens;
+- **Imaging conditioning module**: a VQ-VAE encodes the input scan into patch tokens;
   a Perceiver pooler compresses them to 64 query vectors, which are injected into every
   transformer block via per-layer cross-attention.
 - **Training objective**: flow matching with a decoder auxiliary loss; demonstrated on
@@ -18,7 +21,7 @@ that operates without autoregression and generalizes across imaging modalities. 
 ## Repository Structure
 
 ```
-VeloRad_supplemental/
+VeloRad/
 ├── requirements.txt
 ├── LICENSE
 ├── src/
@@ -71,11 +74,17 @@ conda activate velorad
 pip install -r requirements.txt
 ```
 
+The offline CT latent extraction (`scripts/prepare_ct_dataset.py`) additionally needs
+`omegaconf`, `decord` and `opencv-python`.
+
 ## Data Preparation
 
 CT-RATE is publicly available at [https://huggingface.co/datasets/ibrahimhamamci/CT-RATE](https://huggingface.co/datasets/ibrahimhamamci/CT-RATE).
 
-After downloading, run the offline CT latent extraction (requires the VQ-VAE checkpoint):
+After downloading, run the offline CT latent extraction. This step needs a 3D CT VQ-VAE
+tokenizer (`modeling.cttatitok.CT_TATiTok`) and its checkpoint, which are **not** part of
+this repository; set `VQ_CFG`, `VQ_CKPT`, `VIDEO_DIR`, `TEXT_DIR` and `OUT_DIR` at the top of
+the script before running:
 
 ```bash
 python scripts/prepare_ct_dataset.py
@@ -95,7 +104,7 @@ Edit the path fields in `src/configs/training_configs/train_ct2report_v2.yml`:
 | `ct_parquet_valid_path` | Path to validation patch-token parquet |
 | `ct_report_csv_train` | CT-RATE `train_reports.csv` |
 | `ct_report_csv_valid` | CT-RATE `validation_reports.csv` |
-| `pretrained_checkpoint` | Pre-trained backbone weights (652M, flow-matching on general text) |
+| `pretrained_checkpoint` | ELF-L backbone pre-trained with flow matching on OpenWebText (PyTorch `.pt`) |
 | `output_dir` | Where checkpoints are saved |
 
 Then launch training (4 GPUs example):
@@ -115,23 +124,29 @@ bash scripts/run_ct2report_v2.sh
 Generate reports for the full CT-RATE validation set:
 
 ```bash
-cd /path/to/VeloRad
+# from the repository root
 python scripts/gen_full_val.py \
     --checkpoint /path/to/checkpoints/VeloRad_ckp/checkpoint_XXXXX \
-    --out eval_results/
+    --parquet /path/to/patch_token_index_valid.parquet \
+    --report_csv /path/to/CT-RATE/radiology_text_reports/validation_reports.csv \
+    --out eval_results/full_val_generated.jsonl
 ```
+
+For multi-GPU generation, launch one process per GPU with `--rank` / `--world_size`.
 
 For inference-time recall guidance (requires a trained `TextHead`):
 
 ```bash
 python scripts/gen_guided_v2.py \
     --checkpoint /path/to/checkpoints/VeloRad_ckp/checkpoint_XXXXX \
-    --text_head /path/to/VeloRad/checkpoints/text_head.pt
+    --text_head_ckpt /path/to/checkpoints/text_head.pt
 ```
 
 ## Evaluation
 
-**Clinical + NLG metrics** (RadBERT F1, BLEU, ROUGE, METEOR):
+**Clinical + NLG metrics** (RadBERT F1, BLEU, ROUGE, METEOR). Requires the CT-RATE
+validation labels/reports and the RadBERT classifier checkpoint (default:
+`hf_cache/RadBertClassifier.pth`; override with `--radbert_ckp`):
 
 ```bash
 python scripts/evaluate.py \
@@ -163,6 +178,15 @@ guidance signal in `gen_guided_v2.py`.
 python scripts/train_text_head.py --epochs 20 --device cuda:0
 ```
 
+## Acknowledgements
+
+The flow-matching backbone builds on Embedded Language Flows (ELF). Experiments use the
+[CT-RATE](https://huggingface.co/datasets/ibrahimhamamci/CT-RATE) dataset.
+
 ## Citation
 
-If you use this code, please cite our paper.
+If you use this code, please cite our paper (BibTeX will be added after publication).
+
+## License
+
+MIT, see [LICENSE](LICENSE).

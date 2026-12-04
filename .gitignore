@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+hf_cache/
+wandb/
+checkpoints/
+eval_results/
+*.pt
+*.pth
+*.parquet
+*.log
+.env
