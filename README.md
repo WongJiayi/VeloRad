@@ -1,0 +1,168 @@
+# VeloRad: Modality-Agnostic Radiology Reports Without Autoregression
+
+Code supplement for the paper.
+
+## Model Overview
+
+VeloRad is a continuous-diffusion model (~1.1B parameters, trained end-to-end) for radiology report generation
+that operates without autoregression and generalizes across imaging modalities. It consists of:
+
+- **Flow-matching backbone** (652M): a 32-layer transformer trained with continuous flow
+  matching on text latents, pre-trained on general text and fine-tuned on radiology data.
+- **Imaging conditioning module** (~148M): a VQ-VAE encodes the input scan into patch tokens;
+  a Perceiver pooler compresses them to 64 query vectors, which are injected into every
+  transformer block via per-layer cross-attention.
+- **Training objective**: flow matching with a decoder auxiliary loss; demonstrated on
+  CT-RATE using radiologist Findings sections as generation targets.
+
+## Repository Structure
+
+```
+VeloRad_supplemental/
+├── requirements.txt
+├── LICENSE
+├── src/
+│   ├── train.py                          # Main training entry point
+│   ├── train_step.py                     # Single-step train/eval logic
+│   ├── eval.py                           # Sampling + NLG metric eval
+│   ├── generation.py                     # ODE/SDE sampler
+│   ├── configs/
+│   │   ├── config.py                     # Config loader
+│   │   ├── training_configs/
+│   │   │   ├── train_ct2report_v2.yml    # Main VeloRad config (v2 arch)
+│   │   │   └── train_ct2report.yml       # Earlier config (v1, for reference)
+│   │   └── sampling_configs/
+│   │       ├── cond_sampling_configs.yml # Conditional (CT2Report) sampling
+│   │       └── uncond_sampling_configs.yml
+│   ├── modules/
+│   │   ├── model.py                      # Flow-matching transformer (backbone)
+│   │   ├── ct_proj.py                    # CT Perceiver + cross-attention projector
+│   │   ├── layers.py                     # Transformer blocks, attention
+│   │   └── t5_encoder.py                 # T5-small text encoder wrapper
+│   └── utils/
+│       ├── ct_rate_dataset.py            # CT-RATE Dataset / DataLoader
+│       ├── data_utils.py                 # Tokenization, padding utilities
+│       ├── sampling_utils.py             # ODE/SDE schedule helpers
+│       ├── generation_utils.py           # Batched generation helpers
+│       ├── metrics_utils.py              # BLEU, ROUGE, METEOR, RadBERT F1
+│       ├── encoder_utils.py              # T5 encoding helpers
+│       ├── train_utils.py                # LR scheduling, EMA
+│       ├── checkpoint_utils.py           # Save / load / resume
+│       ├── logging_utils.py              # W&B + console logging
+│       └── muon_utils.py                 # Muon optimizer
+└── scripts/
+    ├── launch.sh                         # Unified torchrun launcher
+    ├── run_ct2report_v2.sh               # Training launch script
+    ├── prepare_ct_dataset.py             # Offline CT latent extraction
+    ├── gen_full_val.py                   # Full validation set generation
+    ├── gen_guided_v2.py                  # Inference-time recall guidance
+    ├── evaluate.py                       # Clinical + NLG evaluation pipeline
+    ├── eval_ppl.py                       # Generative perplexity
+    ├── eval_bce_auc.py                   # BCE head AUC evaluation
+    ├── eval_text_head_auc.py             # Text-latent classifier AUC
+    └── train_text_head.py                # Train text-latent finding classifier
+```
+
+## Installation
+
+```bash
+conda create -n velorad python=3.10 -y
+conda activate velorad
+pip install -r requirements.txt
+```
+
+## Data Preparation
+
+CT-RATE is publicly available at [https://huggingface.co/datasets/ibrahimhamamci/CT-RATE](https://huggingface.co/datasets/ibrahimhamamci/CT-RATE).
+
+After downloading, run the offline CT latent extraction (requires the VQ-VAE checkpoint):
+
+```bash
+python scripts/prepare_ct_dataset.py
+```
+
+This produces a `.parquet` index file mapping each CT volume to its pre-extracted
+patch token embeddings. Update the `ct_parquet_path` / `ct_parquet_valid_path` fields
+in `src/configs/training_configs/train_ct2report_v2.yml` to point to these files.
+
+## Training
+
+Edit the path fields in `src/configs/training_configs/train_ct2report_v2.yml`:
+
+| Field | Description |
+|---|---|
+| `ct_parquet_path` | Path to training patch-token parquet |
+| `ct_parquet_valid_path` | Path to validation patch-token parquet |
+| `ct_report_csv_train` | CT-RATE `train_reports.csv` |
+| `ct_report_csv_valid` | CT-RATE `validation_reports.csv` |
+| `pretrained_checkpoint` | Pre-trained backbone weights (652M, flow-matching on general text) |
+| `output_dir` | Where checkpoints are saved |
+
+Then launch training (4 GPUs example):
+
+```bash
+NGPU=4 bash scripts/launch.sh train src/configs/training_configs/train_ct2report_v2.yml
+```
+
+Or use the convenience script (edit paths inside first):
+
+```bash
+bash scripts/run_ct2report_v2.sh
+```
+
+## Inference
+
+Generate reports for the full CT-RATE validation set:
+
+```bash
+cd /path/to/VeloRad
+python scripts/gen_full_val.py \
+    --checkpoint /path/to/checkpoints/VeloRad_ckp/checkpoint_XXXXX \
+    --out eval_results/
+```
+
+For inference-time recall guidance (requires a trained `TextHead`):
+
+```bash
+python scripts/gen_guided_v2.py \
+    --checkpoint /path/to/checkpoints/VeloRad_ckp/checkpoint_XXXXX \
+    --text_head /path/to/VeloRad/checkpoints/text_head.pt
+```
+
+## Evaluation
+
+**Clinical + NLG metrics** (RadBERT F1, BLEU, ROUGE, METEOR):
+
+```bash
+python scripts/evaluate.py \
+    --gen eval_results/full_val_generated.jsonl \
+    --out eval_results/
+```
+
+**Generative perplexity** (GPT-2 Large):
+
+```bash
+python scripts/eval_ppl.py \
+    --input eval_results/full_val_generated.jsonl
+```
+
+**BCE head AUC** (CT evidence vs. text prediction):
+
+```bash
+python scripts/eval_bce_auc.py \
+    --checkpoint /path/to/checkpoints/VeloRad_ckp/checkpoint_XXXXX
+```
+
+## Training the Text-Latent Classifier
+
+The `TextHead` is a small cross-attention classifier trained on T5-encoded ground-truth
+reports to predict 18 CT-RATE abnormality labels from text latents. It is used as the
+guidance signal in `gen_guided_v2.py`.
+
+```bash
+python scripts/train_text_head.py --epochs 20 --device cuda:0
+```
+
+## Citation
+
+If you use this code, please cite our paper.

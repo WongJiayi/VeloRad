@@ -1,0 +1,102 @@
+# === VeloRad v2: flow-matching backbone + Perceiver pooling + per-layer cross-attention ===
+
+# --- Dataset ---
+ct_parquet_path: /path/to/VeloRad/patch_token_index_train_horus.parquet
+ct_parquet_valid_path: /path/to/CT-RATE/patch_tokens/patch_token_index_valid.parquet
+
+# CSV reports (real radiologist Findings_EN — replaces GPT JSON)
+ct_report_csv_train: /path/to/CT-RATE/radiology_text_reports/train_reports.csv
+ct_report_csv_valid: /path/to/CT-RATE/radiology_text_reports/validation_reports.csv
+
+# data_path not used when ct_parquet_path is set
+data_path: null
+eval_data_path: null
+
+# --- Sequence length ---
+# v2: no CT prefix in input_ids → full length goes to report
+# max_length = report only (512 tokens)
+max_length: 512
+max_input_length: null    # null = cross-attn mode (collate won't add CT prefix)
+
+# --- Encoder ---
+encoder_model_name: t5-small
+encoder_checkpoint: null
+latent_mean: 0.0
+latent_std: 0.1816
+
+# --- Model ---
+model: ELF-L
+bottleneck_dim: 128
+num_time_tokens: 4
+num_self_cond_cfg_tokens: 4
+num_model_mode_tokens: 4
+
+# --- CT condition (v2 architecture) ---
+ct_dim: 1024                 # VQ-VAE patch embedding dim
+ct_max_tokens: 64            # Perceiver output queries
+ct_use_perceiver: true       # Perceiver pooling (vs avg pool)
+ct_perceiver_heads: 8
+ct_use_cross_attn: true      # per-layer cross-attention injection
+ct_cross_attn_heads: 16      # match ELF-L num_heads
+ct_preload_to_ram: false
+
+# --- Flow matching ---
+denoiser_p_mean: -1.5
+denoiser_p_std: 0.8
+denoiser_noise_scale: 2.0
+t_eps: 0.05
+time_schedule: logit_normal
+
+# --- Decoder objective ---
+decoder_prob: 0.2
+decoder_noise_scale: 5.0
+decoder_p_mean: 0.8
+decoder_p_std: 0.8
+
+# --- CFG ---
+label_drop_prob: 0.15         # increased from 0.1 for stronger guidance
+self_cond_prob: 0.5
+self_cond_cfg_min: 0.5
+self_cond_cfg_max: 5.0
+
+# --- Optimizer ---
+optimizer: muon
+blr: 0.001                   # slightly lower for larger model
+global_batch_size: 256
+epochs: 1000
+warmup_steps: 100
+warmup_epochs: null
+weight_decay: 0.0
+use_bf16: true
+gradient_checkpointing: true  # needed for ELF-L memory
+
+# --- EMA ---
+ema_decay1: 0.9999
+
+# --- Logging & Checkpointing ---
+log_freq: 50
+sample_log_freq: 50
+save_freq: 0
+eval_freq: 0
+save_freq_steps: 1000
+eval_freq_steps: 1000
+
+# --- Output ---
+output_dir: /path/to/checkpoints/VeloRad_ckp
+hf_repo_id: null
+resume: null
+pretrained_checkpoint: /path/to/checkpoints/ELF-L-owt-torch.pt
+
+# --- W&B ---
+use_wandb: false
+wandb_project: VeloRad
+wandb_run_name: VeloRad_perceiver64_xattn_report512
+
+sampling_configs_path: configs/sampling_configs/cond_sampling_configs.yml
+num_samples: 50
+
+# --- Misc ---
+seed: 42
+num_workers: 8
+attn_dropout: 0.0
+proj_dropout: 0.0
