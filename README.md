@@ -7,6 +7,10 @@ based on continuous flow matching in a frozen text-encoder latent space (no LLM 
 
 ## Model Overview
 
+<p align="center">
+  <img src="assets/overview.png" alt="VeloRad overview" width="100%">
+</p>
+
 VeloRad is a continuous-diffusion model (~1.1B parameters, trained end-to-end) for radiology report generation
 that operates without autoregression and generalizes across imaging modalities. The 1.1B total is
 ~0.8B for the report generator (flow-matching backbone + conditioning module) plus ~0.3B for the
@@ -27,6 +31,7 @@ that operates without autoregression and generalizes across imaging modalities. 
 VeloRad/
 ├── requirements.txt
 ├── LICENSE
+├── assets/overview.png                   # Method overview figure
 ├── src/
 │   ├── train.py                          # Main training entry point
 │   ├── train_step.py                     # Single-step train/eval logic
