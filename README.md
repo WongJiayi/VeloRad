@@ -11,13 +11,14 @@ based on continuous flow matching in a frozen text-encoder latent space (no LLM 
   <img src="assets/overview.png" alt="VeloRad overview" width="100%">
 </p>
 
-VeloRad is a continuous-diffusion model (~1.1B parameters, trained end-to-end) for radiology report generation
-that operates without autoregression and generalizes across imaging modalities. The 1.1B total is
-~0.8B for the report generator (flow-matching backbone + conditioning module) plus ~0.3B for the
-[SigVLP](https://arxiv.org/abs/2602.21735) 3D CT vision encoder. It consists of:
+VeloRad is an end-to-end continuous-diffusion model for radiology report generation: a single model
+maps the input scan directly to the Findings text, without autoregression and without an LLM decoder,
+and generalizes across imaging modalities. It has ~1.1B parameters in total: ~0.8B trainable for the
+report generator (flow-matching backbone + conditioning module) plus the ~0.3B
+[SigVLP](https://arxiv.org/abs/2602.21735) 3D CT vision encoder, which is kept frozen. It consists of:
 
-- **CT vision encoder** (~0.3B): the [SigVLP](https://arxiv.org/abs/2602.21735) encoder turns the input CT volume into
-  1024-d patch tokens. Its code and weights are released with SigVLP, not in this repository.
+- **CT vision encoder** (~0.3B, frozen): the [SigVLP](https://arxiv.org/abs/2602.21735) encoder turns the input CT
+  volume into 1024-d patch tokens. For chest X-ray it is swapped for a frozen 2D SigLIP encoder. Its code and weights are released with SigVLP, not in this repository.
 - **Flow-matching backbone** (652M): a 32-layer transformer trained with continuous flow
   matching on text latents, pre-trained on general text and fine-tuned on radiology data.
 - **Imaging conditioning module** (~148M): a Perceiver pooler compresses the patch tokens
