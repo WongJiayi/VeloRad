@@ -8,13 +8,16 @@ based on continuous flow matching in a frozen text-encoder latent space (no LLM 
 ## Model Overview
 
 VeloRad is a continuous-diffusion model (~1.1B parameters, trained end-to-end) for radiology report generation
-that operates without autoregression and generalizes across imaging modalities. It consists of:
+that operates without autoregression and generalizes across imaging modalities. The 1.1B total is
+~0.8B for the report generator (flow-matching backbone + conditioning module) plus ~0.3B for the
+[SigVLP](https://arxiv.org/abs/2602.21735) 3D CT vision encoder. It consists of:
 
-- **Flow-matching backbone**: a 32-layer transformer trained with continuous flow
+- **CT vision encoder** (~0.3B): the [SigVLP](https://arxiv.org/abs/2602.21735) encoder turns the input CT volume into
+  1024-d patch tokens. Its code and weights are released with SigVLP, not in this repository.
+- **Flow-matching backbone** (652M): a 32-layer transformer trained with continuous flow
   matching on text latents, pre-trained on general text and fine-tuned on radiology data.
-- **Imaging conditioning module**: a VQ-VAE encodes the input scan into patch tokens;
-  a Perceiver pooler compresses them to 64 query vectors, which are injected into every
-  transformer block via per-layer cross-attention.
+- **Imaging conditioning module** (~148M): a Perceiver pooler compresses the patch tokens
+  to 64 query vectors, which are injected into every transformer block via per-layer cross-attention.
 - **Training objective**: flow matching with a decoder auxiliary loss; demonstrated on
   CT-RATE using radiologist Findings sections as generation targets.
 
@@ -81,9 +84,9 @@ The offline CT latent extraction (`scripts/prepare_ct_dataset.py`) additionally 
 
 CT-RATE is publicly available at [https://huggingface.co/datasets/ibrahimhamamci/CT-RATE](https://huggingface.co/datasets/ibrahimhamamci/CT-RATE).
 
-After downloading, run the offline CT latent extraction. This step needs a 3D CT VQ-VAE
-tokenizer (`modeling.cttatitok.CT_TATiTok`) and its checkpoint, which are **not** part of
-this repository; set `VQ_CFG`, `VQ_CKPT`, `VIDEO_DIR`, `TEXT_DIR` and `OUT_DIR` at the top of
+After downloading, run the offline CT latent extraction. This step needs the [SigVLP](https://arxiv.org/abs/2602.21735) CT
+encoder (`modeling.cttatitok.CT_TATiTok`) and its checkpoint, which are **not** part of
+this repository (see the SigVLP release); set `VQ_CFG`, `VQ_CKPT`, `VIDEO_DIR`, `TEXT_DIR` and `OUT_DIR` at the top of
 the script before running:
 
 ```bash
