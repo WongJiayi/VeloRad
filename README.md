@@ -3,7 +3,7 @@
 Official PyTorch implementation of **VeloRad**, a non-autoregressive radiology report generator
 based on continuous flow matching in a frozen text-encoder latent space (no LLM decoder).
 
-> Pretrained weights will be released separately.
+Weights: [huggingface.co/EnyaWoooo/VeloRad](https://huggingface.co/EnyaWoooo/VeloRad)
 
 ## Model Overview
 
@@ -131,12 +131,30 @@ bash scripts/run_ct2report_v2.sh
 
 ## Inference
 
+Download the pretrained CT-RATE checkpoint (step 40k, EMA weights, ~3.2 GB fp32):
+
+```bash
+huggingface-cli download EnyaWoooo/VeloRad --local-dir weights
+```
+
+The paper's CT-RATE numbers use 64 ODE steps, CFG 1 and self-conditioning CFG 1:
+
+```yaml
+# samp_paper.yml
+- sampling_method: ode
+  num_sampling_steps: [64]
+  cfgs: [1]
+  self_cond_cfg_scales: [1]
+  time_schedule: logit_normal
+```
+
 Generate reports for the full CT-RATE validation set:
 
 ```bash
 # from the repository root
 python scripts/gen_full_val.py \
-    --checkpoint /path/to/checkpoints/VeloRad_ckp/checkpoint_XXXXX \
+    --checkpoint weights/velorad_ctrate_40k.pt \
+    --samp_cfg samp_paper.yml \
     --parquet /path/to/patch_token_index_valid.parquet \
     --report_csv /path/to/CT-RATE/radiology_text_reports/validation_reports.csv \
     --out eval_results/full_val_generated.jsonl
